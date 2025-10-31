@@ -1,0 +1,100 @@
+---
+title: "Lab 6"
+author: "Nasrin Khanam"
+date: "2025-10-23"
+output: html_document
+---
+
+```{r}
+#Group Member: Nasrin Khanam
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+library(ggplot2)
+library(tidyverse)
+library(haven)
+library(forcats)    
+library(AER)
+library(lmtest)
+library(sandwich)
+library(modelsummary)
+
+setwd("/Users/Nasrinkhanam/Downloads")
+load("ACS_2021_couples.RData")
+
+summary(acs2021_couples$RELATE)
+
+acs2021_couples$income_diff <- as.numeric(acs2021_couples$INCWAGE) -
+                               as.numeric(acs2021_couples$h_incwage)
+
+summary(acs2021_couples$income_diff[(acs2021_couples$SEX=="Female")&(acs2021_couples$h_sex=="Male")])
+summary(acs2021_couples$income_diff[(acs2021_couples$SEX=="Male")&(acs2021_couples$h_sex=="Female")])
+summary(acs2021_couples$income_diff[(acs2021_couples$SEX=="Male")&(acs2021_couples$h_sex=="Male")])
+summary(acs2021_couples$income_diff[(acs2021_couples$SEX=="Female")&(acs2021_couples$h_sex=="Female")])
+
+summary(acs2021_couples$INCWAGE[(acs2021_couples$SEX=="Female")&(acs2021_couples$h_sex=="Male")])
+summary(acs2021_couples$h_incwage[(acs2021_couples$SEX=="Female")&(acs2021_couples$h_sex=="Male")])
+
+acs2021_couples$educ_numeric <- fct_recode(acs2021_couples$EDUC,
+  "0"   = "N/A or no schooling",
+  "2"   = "Nursery school to grade 4",
+  "6.5" = "Grade 5, 6, 7, or 8",
+  "9"   = "Grade 9",
+  "10"  = "Grade 10",
+  "11"  = "Grade 11",
+  "12"  = "Grade 12",
+  "13"  = "1 year of college",
+  "14"  = "2 years of college",
+  "15"  = "3 years of college",
+  "16"  = "4 years of college",
+  "17"  = "5+ years of college"
+)
+acs2021_couples$educ_numeric <- as.numeric(levels(acs2021_couples$educ_numeric))[acs2021_couples$educ_numeric]
+
+acs2021_couples$h_educ_numeric <- fct_recode(acs2021_couples$h_educ,
+  "0"   = "N/A or no schooling",
+  "2"   = "Nursery school to grade 4",
+  "6.5" = "Grade 5, 6, 7, or 8",
+  "9"   = "Grade 9",
+  "10"  = "Grade 10",
+  "11"  = "Grade 11",
+  "12"  = "Grade 12",
+  "13"  = "1 year of college",
+  "14"  = "2 years of college",
+  "15"  = "3 years of college",
+  "16"  = "4 years of college",
+  "17"  = "5+ years of college"
+)
+acs2021_couples$h_educ_numeric <- as.numeric(levels(acs2021_couples$h_educ_numeric))[acs2021_couples$h_educ_numeric]
+
+acs2021_couples$educ_diff <- acs2021_couples$educ_numeric - acs2021_couples$h_educ_numeric
+
+acs2021_couples$age_diff <- as.numeric(acs2021_couples$AGE) - as.numeric(acs2021_couples$h_age)
+
+
+acs_subgroup <- acs2021_couples %>%
+  filter((AGE >= 25) & (AGE <= 55) &
+         (LABFORCE == 2) &
+         (WKSWORK2 > 4) &
+         (UHRSWORK >= 35))
+
+
+m1_inc <- lm(income_diff ~ educ_diff, data = acs2021_couples)
+
+m2_inc <- lm(income_diff ~ educ_diff + I(educ_diff^2) + I(educ_diff^3) + age_diff,
+             data = acs2021_couples)
+
+coeftest(m1_inc, vcov = vcovHC)
+waldtest(m1_inc, m2_inc, vcov = vcovHC)
+
+models <- list(
+  "M 1" = m1_inc,
+  "M 2" = m2_inc
+)
+modelsummary(models, vcov = "HC", stars = TRUE, gof_map = c("nobs","r.squared"))
+
+modelsummary(models, stars = TRUE)
+
+#Results: The results depict the income differences within couples, which can be linked to education differences. Spouses with more years of schooling than their partners tend to earn about $2,500 more for each additional year of education. Female spouses in male headed households earn much less than their partners, while same-sex couples show much smaller gaps, suggesting more equal earnings. The regression also shows education and experience both play significant roles in explaining who earns more within a couple.
+
+```
+
+
